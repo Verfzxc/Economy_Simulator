@@ -1,0 +1,18 @@
+go 1.22
+
+use (
+	./services/api-gateway
+	./services/auth-service
+	./services/company-service
+	./services/inventory-service
+	./services/product-service
+	./services/factory-service
+	./services/market-service
+	./services/matching-engine
+	./services/transaction-service
+	./services/simulation-service
+	./services/bot-service
+	./services/economy-service
+	./services/analytics-service
+	./shared
+)

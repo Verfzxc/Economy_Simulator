@@ -1,0 +1,284 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Economy Simulator — Full Microservice Scaffold
+# ─────────────────────────────────────────────────────────────────────────────
+
+networks:
+  economy_net:
+    driver: bridge
+
+volumes:
+  pg_data: {}
+  redis_data: {}
+  rabbitmq_data: {}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# x-defaults — reusable anchors
+# ─────────────────────────────────────────────────────────────────────────────
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  networks:
+    - economy_net
+  env_file:
+    - .env
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Infrastructure
+# ─────────────────────────────────────────────────────────────────────────────
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks: [ economy_net ]
+    environment:
+      POSTGRES_USER: ${DB_USER:-economy}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-economy_pass}
+      POSTGRES_DB: economy
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${DB_USER:-economy}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 90s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    networks: [ economy_net ]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    networks: [ economy_net ]
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672" # Management UI
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Application services
+  # ─────────────────────────────────────────────────────────────────────────────
+
+  api-gateway:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    image: economy/api-gateway:latest
+    ports:
+      - "${API_GATEWAY_PORT:-8080}:8080"
+    environment:
+      SERVICE_NAME: api-gateway
+      HTTP_PORT: "8080"
+      AUTH_SERVICE_URL: http://auth-service:8081
+      COMPANY_SERVICE_URL: http://company-service:8082
+      INVENTORY_SERVICE_URL: http://inventory-service:8083
+      PRODUCT_SERVICE_URL: http://product-service:8084
+      FACTORY_SERVICE_URL: http://factory-service:8085
+      MARKET_SERVICE_URL: http://market-service:8086
+      MATCHING_ENGINE_URL: http://matching-engine:8087
+      TRANSACTION_SERVICE_URL: http://transaction-service:8088
+      SIMULATION_SERVICE_URL: http://simulation-service:8089
+      BOT_SERVICE_URL: http://bot-service:8090
+      ECONOMY_SERVICE_URL: http://economy-service:8091
+      ANALYTICS_SERVICE_URL: http://analytics-service:8092
+    depends_on:
+      - auth-service
+      - company-service
+      - inventory-service
+      - product-service
+      - factory-service
+      - market-service
+      - matching-engine
+      - transaction-service
+      - simulation-service
+      - bot-service
+      - economy-service
+      - analytics-service
+
+  auth-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    image: economy/auth-service:latest
+    ports:
+      - "${AUTH_SERVICE_PORT:-8081}:8081"
+    environment:
+      SERVICE_NAME: auth-service
+      HTTP_PORT: "8081"
+      DB_NAME: auth_db
+
+  company-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/company-service/Dockerfile
+    image: economy/company-service:latest
+    ports:
+      - "${COMPANY_SERVICE_PORT:-8082}:8082"
+    environment:
+      SERVICE_NAME: company-service
+      HTTP_PORT: "8082"
+      DB_NAME: company_db
+
+  inventory-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/inventory-service/Dockerfile
+    image: economy/inventory-service:latest
+    ports:
+      - "${INVENTORY_SERVICE_PORT:-8083}:8083"
+    environment:
+      SERVICE_NAME: inventory-service
+      HTTP_PORT: "8083"
+      DB_NAME: inventory_db
+
+  product-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/product-service/Dockerfile
+    image: economy/product-service:latest
+    ports:
+      - "${PRODUCT_SERVICE_PORT:-8084}:8084"
+    environment:
+      SERVICE_NAME: product-service
+      HTTP_PORT: "8084"
+      DB_NAME: product_db
+
+  factory-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/factory-service/Dockerfile
+    image: economy/factory-service:latest
+    ports:
+      - "${FACTORY_SERVICE_PORT:-8085}:8085"
+    environment:
+      SERVICE_NAME: factory-service
+      HTTP_PORT: "8085"
+      DB_NAME: factory_db
+
+  market-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/market-service/Dockerfile
+    image: economy/market-service:latest
+    ports:
+      - "${MARKET_SERVICE_PORT:-8086}:8086"
+    environment:
+      SERVICE_NAME: market-service
+      HTTP_PORT: "8086"
+      DB_NAME: market_db
+
+  matching-engine:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/matching-engine/Dockerfile
+    image: economy/matching-engine:latest
+    ports:
+      - "${MATCHING_ENGINE_PORT:-8087}:8087"
+    environment:
+      SERVICE_NAME: matching-engine
+      HTTP_PORT: "8087"
+      DB_NAME: matching_db
+
+  transaction-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/transaction-service/Dockerfile
+    image: economy/transaction-service:latest
+    ports:
+      - "${TRANSACTION_SERVICE_PORT:-8088}:8088"
+    environment:
+      SERVICE_NAME: transaction-service
+      HTTP_PORT: "8088"
+      DB_NAME: transaction_db
+
+  simulation-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/simulation-service/Dockerfile
+    image: economy/simulation-service:latest
+    ports:
+      - "${SIMULATION_SERVICE_PORT:-8089}:8089"
+    environment:
+      SERVICE_NAME: simulation-service
+      HTTP_PORT: "8089"
+      DB_NAME: simulation_db
+
+  bot-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/bot-service/Dockerfile
+    image: economy/bot-service:latest
+    ports:
+      - "${BOT_SERVICE_PORT:-8090}:8090"
+    environment:
+      SERVICE_NAME: bot-service
+      HTTP_PORT: "8090"
+      DB_NAME: bot_db
+
+  economy-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/economy-service/Dockerfile
+    image: economy/economy-service:latest
+    ports:
+      - "${ECONOMY_SERVICE_PORT:-8091}:8091"
+    environment:
+      SERVICE_NAME: economy-service
+      HTTP_PORT: "8091"
+      DB_NAME: economy_db
+
+  analytics-service:
+    <<: *service-defaults
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
+    image: economy/analytics-service:latest
+    ports:
+      - "${ANALYTICS_SERVICE_PORT:-8092}:8092"
+    environment:
+      SERVICE_NAME: analytics-service
+      HTTP_PORT: "8092"
+      DB_NAME: analytics_db

@@ -1,0 +1,14 @@
+# Economy Simulator
+.env
+*.sum
+*.exe
+*.dll
+*.so
+*.dylib
+bin/
+dist/
+vendor/
+__debug_bin
+.idea/
+.vscode/
+*.log
